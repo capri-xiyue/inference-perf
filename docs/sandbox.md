@@ -166,12 +166,12 @@ predecessor after an hour fail the session.
 Each tool is one `/execute` request held open for the tool's whole replayed
 duration, as a harness runs a long command. TraceLab tools run up to ~10
 minutes, past three 5-minute defaults that must all be raised above the
-longest tool (see deploy/substrate):
+longest tool:
 
 | Limit | Default | On expiry | Raise with |
 |---|---|---|---|
-| atenet-router (Envoy) route timeout | 5 min | HTTP 504 `upstream request timeout` | router flag `--route-timeout` |
-| agent-sandbox runtime command timeout | 300 s | process killed, `exit_code: 1` | `SANDBOX_EXEC_TIMEOUT_SECONDS` env in the ActorTemplate |
+| atenet-router (Envoy) route timeout | 5 min | HTTP 504 `upstream request timeout` | router flag `--route-timeout`, e.g. `kubectl -n ate-system patch deployment atenet-router --type json -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--route-timeout=1h"}]'` |
+| agent-sandbox runtime command timeout | 300 s | process killed, `exit_code: 1` | `SANDBOX_EXEC_TIMEOUT_SECONDS` env on the ActorTemplate's container |
 | inference-perf client timeout | 3600 s | tool error | `sandbox.actor.tool_call.timeout_sec` |
 
 `type: fake_substrate` runs the same lifecycle against an in-process stand-in
@@ -184,8 +184,9 @@ real run against.
 
 ## Running against a real Substrate install
 
-Step-by-step manifests (worker pool, actor template, access policy, an llm-d
-backend and the benchmark Job) are in [deploy/substrate](../deploy/substrate/README.md).
+Run inference-perf as a Job in the cluster with the Helm chart; the values a
+sandbox run needs (pod certificate, Substrate CA, trace ConfigMap) are in
+[deploy/inference-perf](../deploy/inference-perf/README.md#sandbox-gke-agent-substrate).
 
 The backend talks to ateapi over gRPC (`substrate.ateapi.v1.Control`) and to
 actors through `atenet-router`, so inference-perf runs as a Pod in the cluster:

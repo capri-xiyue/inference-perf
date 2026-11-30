@@ -1,6 +1,6 @@
 # TraceLab replay with every recorded tool call executed on GKE Agent Substrate
 # actors and LLM calls served by llm-d (through the inference gateway). Runs as a
-# Pod in the cluster; see deploy/substrate/README.md and docs/sandbox.md.
+# Pod in the cluster; see deploy/inference-perf/README.md and docs/sandbox.md.
 load:
   type: trace_session_replay
   stages:
@@ -37,7 +37,7 @@ sandbox:
       after_each_tool_call: false
       snapshot_durability: async
     tool_call:
-      timeout_sec: 3600            # longer than the longest tool; raise atenet-router --route-timeout too
+      timeout_sec: 3600            # longer than the longest tool (see docs/sandbox.md for the server-side limits)
     delete_on_session_end: true
   substrate:
     atespace: ip-bench
