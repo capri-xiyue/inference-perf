@@ -1,5 +1,5 @@
 # ActorTemplate (protojson-shaped substrate.ateapi.v1.ActorTemplate) for the
-# inference-perf tool executor. Each replayed session's actor is created from it.
+# inference-perf sandbox. Each replayed session's actor is created from it.
 #
 #   kubectl ate create atespace ip-bench
 #   kubectl ate create actor-template -f deploy/substrate/actor-template.yaml
@@ -26,6 +26,12 @@ containers:
   - 0.0.0.0
   - --port
   - "80"
+  env:
+  # The runtime kills a command after SANDBOX_EXEC_TIMEOUT_SECONDS (default
+  # 300s). A replayed tool runs as one command for its whole recorded duration,
+  # and TraceLab tools run up to ~10 minutes.
+  - name: SANDBOX_EXEC_TIMEOUT_SECONDS
+    value: "3600"
   wakeupProbe:
     httpGet:
       path: /

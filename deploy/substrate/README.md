@@ -32,7 +32,8 @@ metrics it reports.
    Raise the router's request timeout: each replayed tool is one request held
    open for the tool's whole duration, and TraceLab tools run up to ~10
    minutes, past Envoy's default `--route-timeout` of 5 minutes (HTTP 504
-   `upstream request timeout`):
+   `upstream request timeout`). The ActorTemplate likewise raises the runtime's
+   own command timeout (`SANDBOX_EXEC_TIMEOUT_SECONDS`, default 300s):
 
    ```bash
    kubectl -n ate-system patch deployment atenet-router --type json \

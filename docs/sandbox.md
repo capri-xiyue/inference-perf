@@ -164,11 +164,15 @@ With uncapped gaps a session can run for hours; raise
 predecessor after an hour fail the session.
 
 Each tool is one `/execute` request held open for the tool's whole replayed
-duration, as a harness runs a long command. atenet-router (Envoy) ends a
-request after `--route-timeout`, 5 minutes by default, with HTTP 504
-`upstream request timeout`; TraceLab tools run up to ~10 minutes. Start the
-router with a longer `--route-timeout` (see deploy/substrate) and keep
-`sandbox.actor.tool_call.timeout_sec` (default 3600s) above the longest tool.
+duration, as a harness runs a long command. TraceLab tools run up to ~10
+minutes, past three 5-minute defaults that must all be raised above the
+longest tool (see deploy/substrate):
+
+| Limit | Default | On expiry | Raise with |
+|---|---|---|---|
+| atenet-router (Envoy) route timeout | 5 min | HTTP 504 `upstream request timeout` | router flag `--route-timeout` |
+| agent-sandbox runtime command timeout | 300 s | process killed, `exit_code: 1` | `SANDBOX_EXEC_TIMEOUT_SECONDS` env in the ActorTemplate |
+| inference-perf client timeout | 3600 s | tool error | `sandbox.actor.tool_call.timeout_sec` |
 
 `type: fake_substrate` runs the same lifecycle against an in-process stand-in
 whose latencies come from `sandbox.fake` (create, cold / warm resume, snapshot
