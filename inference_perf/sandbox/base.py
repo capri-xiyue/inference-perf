@@ -14,15 +14,9 @@
 import asyncio
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import List, Mapping, Optional, Sequence, Set
+from typing import List, Optional, Sequence, Set
 
 from inference_perf.apis.agent_gap import AgentGapMetrics, GapKind
-from inference_perf.config.sandbox import (
-    AGENT_ID_ATTRIBUTE,
-    AGENT_NAME_ATTRIBUTE,
-    ActorAssignment,
-    ActorAssignmentConfig,
-)
 
 
 class ToolExecutionError(Exception):
@@ -44,10 +38,8 @@ class PlannedTool:
 
 @dataclass(frozen=True)
 class GapContext:
-    # Enclosing replay session (scheduling identity).
+    # Enclosing replay session; each session runs its gaps on one actor.
     session_id: str
-    # Which actor runs this gap (see resolve_actor_key).
-    actor_key: str
     event_id: str
     # Recorded gap length after the replay cap (max_wait_ms).
     wait_sec: float
@@ -74,20 +66,6 @@ def parse_planned_tools(value: object) -> List[PlannedTool]:
             )
         )
     return tools
-
-
-def resolve_actor_key(assignment: ActorAssignmentConfig, session_id: str, attributes: Mapping[str, object]) -> str:
-    """Pick the actor for a call's gap from its attributes.
-
-    The session's shared actor unless a rule assigns a dedicated one, keyed by the
-    agent instance (gen_ai.agent.id, else gen_ai.agent.name) within the session, so
-    every stream of that agent shares it.
-    """
-    if assignment.resolve(attributes) == ActorAssignment.DEDICATED:
-        agent = attributes.get(AGENT_ID_ATTRIBUTE) or attributes.get(AGENT_NAME_ATTRIBUTE)
-        if agent:
-            return f"{session_id}::agent:{agent}"
-    return session_id
 
 
 def classify_gap(*, has_predecessors: bool, recorded_kind: Optional[str]) -> GapKind:

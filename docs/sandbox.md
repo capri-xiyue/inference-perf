@@ -62,11 +62,8 @@ critical path instead of overlapping the output (pessimistic for the sandbox).
 
 ### Actors
 
-- By default every call runs its gaps on the session's shared actor.
-  `actor.assignment.rules` give selected agents a **dedicated** actor, one per
-  agent instance (`gen_ai.agent.id`, else `gen_ai.agent.name`). Rules match call
-  attributes with glob patterns; the first match wins. TraceLab calls carry no
-  agent identity, so with TraceLab every session uses one actor.
+- Each session runs all its gaps on one actor, created at session start and
+  deleted when the session ends.
 - Suspend points are independent: `actor.suspend.between_turns` (default on) and
   `actor.suspend.after_each_tool_call` (default off; the next tool gap then wakes
   the actor). `actor.suspend.snapshot_durability` picks Substrate's
@@ -131,10 +128,6 @@ sandbox:
   type: substrate                  # substrate | fake_substrate
   actor:                           # backend-independent actor behavior
     name_prefix: ip
-    assignment:
-      default: session             # session | dedicated
-      rules: []                    # e.g. - match: {gen_ai.agent.name: "Explore"}
-                                   #        assign: dedicated
     suspend:
       between_turns: true
       after_each_tool_call: false

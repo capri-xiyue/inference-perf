@@ -18,14 +18,7 @@ from typing import List, Sequence, Tuple
 import pytest
 
 from inference_perf.apis.agent_gap import GapKind
-from inference_perf.config.sandbox import (
-    ActorAssignment,
-    ActorAssignmentConfig,
-    ActorAssignmentRule,
-    FakeSubstrateConfig,
-    SandboxConfig,
-    SandboxType,
-)
+from inference_perf.config.sandbox import FakeSubstrateConfig, SandboxConfig, SandboxType
 from inference_perf.sandbox import (
     GapContext,
     PlannedTool,
@@ -33,7 +26,6 @@ from inference_perf.sandbox import (
     build_tool_executor,
     classify_gap,
     parse_planned_tools,
-    resolve_actor_key,
 )
 from inference_perf.sandbox.fake_backend import FakeSubstrateBackend
 from inference_perf.sandbox.substrate_executor import ExecResult, SubstrateToolExecutor
@@ -75,11 +67,10 @@ def _ctx(
     kind: GapKind,
     wait_sec: float = 0.0,
     session: str = "s0",
-    actor_key: str = "s0",
     event: str = "e",
     tools: Sequence[PlannedTool] = (),
 ) -> GapContext:
-    return GapContext(session_id=session, actor_key=actor_key, event_id=event, wait_sec=wait_sec, gap_kind=kind, tools=tools)
+    return GapContext(session_id=session, event_id=event, wait_sec=wait_sec, gap_kind=kind, tools=tools)
 
 
 def _ops(backend: FakeSubstrateBackend) -> List[str]:
@@ -115,35 +106,6 @@ class TestParsePlannedTools:
 
     def test_missing_attribute_is_empty(self) -> None:
         assert parse_planned_tools(None) == []
-
-
-class TestActorAssignment:
-    EXPLORE = {"gen_ai.agent.id": "a1", "gen_ai.agent.name": "Explore"}
-    EXPLORE_2 = {"gen_ai.agent.id": "a3", "gen_ai.agent.name": "Explore"}
-    PLANNER = {"gen_ai.agent.id": "a2", "gen_ai.agent.name": "Plan"}
-    MAIN: dict[str, object] = {}
-
-    def test_default_puts_every_call_on_the_session_actor(self) -> None:
-        default = ActorAssignmentConfig()
-        assert resolve_actor_key(default, "s", self.EXPLORE) == "s"
-        assert resolve_actor_key(default, "s", self.MAIN) == "s"
-
-    def test_only_named_agents_get_a_dedicated_actor(self) -> None:
-        a = ActorAssignmentConfig(
-            rules=[ActorAssignmentRule(match={"gen_ai.agent.name": "Expl*"}, assign=ActorAssignment.DEDICATED)]
-        )
-        assert resolve_actor_key(a, "s", self.EXPLORE) == "s::agent:a1"  # glob match
-        assert resolve_actor_key(a, "s", self.EXPLORE_2) == "s::agent:a3"  # one actor per agent instance
-        assert resolve_actor_key(a, "s", self.PLANNER) == "s"
-        assert resolve_actor_key(a, "s", self.MAIN) == "s"  # missing attribute never matches
-
-    def test_dedicated_without_agent_identity_falls_back_to_session(self) -> None:
-        a = ActorAssignmentConfig(default=ActorAssignment.DEDICATED)
-        assert resolve_actor_key(a, "s", self.MAIN) == "s"
-
-    def test_rule_needs_a_match(self) -> None:
-        with pytest.raises(ValueError):
-            ActorAssignmentRule(match={}, assign=ActorAssignment.DEDICATED)
 
 
 class TestSubstrateExecutor:
@@ -207,7 +169,7 @@ class TestSubstrateExecutor:
         for kind in (GapKind.IDLE, GapKind.TOOL, GapKind.NONE, GapKind.IDLE, GapKind.TOOL):
             m = await executor.run_gap(_ctx(kind, tools=ONE_TOOL))
             seen.append(m.turn_index)
-        other = await executor.run_gap(_ctx(GapKind.IDLE, session="s1", actor_key="s1"))
+        other = await executor.run_gap(_ctx(GapKind.IDLE, session="s1"))
         assert seen == [0, 0, 0, 1, 1] and other.turn_index == 0
 
     async def test_no_suspend_between_turns_keeps_actor_running(self) -> None:
@@ -249,16 +211,15 @@ class TestSubstrateExecutor:
         m = await executor.run_gap(_ctx(GapKind.NONE))
         assert backend.calls == [] and m.actor is None
 
-    async def test_actor_per_key_and_end_session_deletes_only_that_session(self) -> None:
+    async def test_one_actor_per_session_and_end_session_deletes_only_that_session(self) -> None:
         executor, backend = _executor()
-        await executor.run_gap(_ctx(GapKind.IDLE, session="a", actor_key="a"))
-        await executor.run_gap(_ctx(GapKind.IDLE, session="a", actor_key="a::agent:x"))
-        await executor.run_gap(_ctx(GapKind.IDLE, session="b", actor_key="b"))
+        await executor.run_gap(_ctx(GapKind.IDLE, session="a"))
+        await executor.run_gap(_ctx(GapKind.IDLE, session="a"))
+        await executor.run_gap(_ctx(GapKind.IDLE, session="b"))
         names = {name for op, name in backend.calls if op == "create"}
-        assert len(names) == 3
+        assert names == {executor.actor_name("a"), executor.actor_name("b")}
         await executor.end_session("a")
-        deleted = [name for op, name in backend.calls if op == "delete"]
-        assert len(deleted) == 2 and executor.actor_name("b") not in deleted
+        assert [name for op, name in backend.calls if op == "delete"] == [executor.actor_name("a")]
         await executor.aclose()
         assert [name for op, name in backend.calls if op == "delete"][-1] == executor.actor_name("b")
 
@@ -311,17 +272,19 @@ class TestConfig:
             {
                 "actor": {
                     "name_prefix": "bench",
-                    "assignment": {"rules": [{"match": {"gen_ai.agent.name": "Explore"}, "assign": "dedicated"}]},
                     "suspend": {"between_turns": False, "after_each_tool_call": True, "snapshot_durability": "sync"},
                     "tool_call": {"timeout_sec": 5},
                     "delete_on_session_end": False,
                 }
             }
         )
-        assert cfg.actor.assignment.resolve({"gen_ai.agent.name": "Explore"}) == ActorAssignment.DEDICATED
         assert cfg.actor.suspend.after_each_tool_call and not cfg.actor.suspend.between_turns
         assert cfg.actor.suspend.snapshot_durability.value == "sync"
 
     def test_command_template_is_gone(self) -> None:
         with pytest.raises(ValueError):
             SandboxConfig.model_validate({"actor": {"tool_call": {"command_template": "true"}}})
+
+    def test_actor_assignment_is_gone(self) -> None:
+        with pytest.raises(ValueError):
+            SandboxConfig.model_validate({"actor": {"assignment": {"default": "session"}}})

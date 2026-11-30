@@ -111,14 +111,14 @@ class SubstrateToolExecutor(ToolExecutor):
         # Current turn of each session; an idle gap starts the next one.
         self._turns: Dict[str, int] = {}
 
-    def actor_name(self, actor_key: str) -> str:
-        digest = hashlib.sha1(actor_key.encode("utf-8")).hexdigest()[:12]
+    def actor_name(self, session_id: str) -> str:
+        digest = hashlib.sha1(session_id.encode("utf-8")).hexdigest()[:12]
         return f"{self._prefix}-{self._run_id}-{digest}"
 
     # ------------------------------------------------------------------ lifecycle
 
     async def _get_actor(self, ctx: GapContext, metrics: AgentGapMetrics) -> _ActorState:
-        key = ctx.actor_key
+        key = ctx.session_id
         actor = self._actors.get(key)
         if actor is None:
             actor = _ActorState(name=self.actor_name(key), session_id=ctx.session_id)

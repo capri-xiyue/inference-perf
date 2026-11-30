@@ -26,7 +26,6 @@ from inference_perf.sandbox.base import (
     ToolExecutor,
     classify_gap,
     parse_planned_tools,
-    resolve_actor_key,
 )
 from inference_perf.sandbox.factory import build_tool_executor
 
@@ -38,5 +37,4 @@ __all__ = [
     "build_tool_executor",
     "classify_gap",
     "parse_planned_tools",
-    "resolve_actor_key",
 ]

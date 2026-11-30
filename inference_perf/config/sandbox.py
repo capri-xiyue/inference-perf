@@ -19,9 +19,8 @@ test. When set, TraceLab replay runs each recorded tool call in a sandbox actor
 latency plus the sandbox's own overheads (actor wake, suspend, tool dispatch).
 """
 
-import fnmatch
 from enum import Enum
-from typing import Dict, List, Mapping, Optional
+from typing import Optional
 
 from pydantic import Field, model_validator
 
@@ -35,52 +34,12 @@ class SandboxType(str, Enum):
     FAKE_SUBSTRATE = "fake_substrate"
 
 
-# Call attributes that identify the agent issuing an LLM call (OTel GenAI semantic
-# conventions). Actor assignment rules give a matching agent a dedicated actor.
-AGENT_ID_ATTRIBUTE = "gen_ai.agent.id"
-AGENT_NAME_ATTRIBUTE = "gen_ai.agent.name"
-
 # Call attributes the trace replay sets for the sandbox, describing the gap before
 # the call: its kind ("tool" or "idle") and the tool calls to execute in it, as a
 # list of {"name", "start_sec", "duration_sec"} relative to the gap start (the
 # previous LLM call's end).
 GAP_KIND_ATTRIBUTE = "agent.gap.kind"
 GAP_TOOLS_ATTRIBUTE = "agent.gap.tools"
-
-
-class ActorAssignment(str, Enum):
-    # Run the gap on the session's shared actor (subagents share their parent's machine).
-    SESSION = "session"
-    # Run the gap on an actor of its own, one per agent instance (gen_ai.agent.id,
-    # else gen_ai.agent.name). Calls with neither fall back to the session actor.
-    DEDICATED = "dedicated"
-
-
-class ActorAssignmentRule(StrictBaseModel):
-    match: Dict[str, str] = Field(
-        ...,
-        min_length=1,
-        description=(
-            "Call attributes to match, as glob patterns (fnmatch). All must match; a missing attribute never "
-            "matches. E.g. {'gen_ai.agent.name': 'Explore'}."
-        ),
-    )
-    assign: ActorAssignment = Field(..., description="Where gaps of matching calls run.")
-
-
-class ActorAssignmentConfig(StrictBaseModel):
-    """Which actor runs each gap, chosen per LLM call from its attributes."""
-
-    default: ActorAssignment = Field(ActorAssignment.SESSION, description="Assignment when no rule matches.")
-    rules: List[ActorAssignmentRule] = Field(default_factory=list, description="Ordered rules; the first match wins.")
-
-    def resolve(self, attributes: Mapping[str, object]) -> ActorAssignment:
-        for rule in self.rules:
-            if all(
-                key in attributes and fnmatch.fnmatchcase(str(attributes[key]), pattern) for key, pattern in rule.match.items()
-            ):
-                return rule.assign
-        return self.default
 
 
 class SnapshotDurability(str, Enum):
@@ -112,16 +71,9 @@ class ActorToolCallConfig(StrictBaseModel):
 
 
 class ActorConfig(StrictBaseModel):
-    """Backend-independent actor behavior: naming, who uses which actor, suspend, tool calls, cleanup."""
+    """Backend-independent actor behavior: naming, suspend, tool calls, cleanup. Each session uses one actor."""
 
     name_prefix: str = Field("ip", description="Prefix for generated actor names.")
-    assignment: ActorAssignmentConfig = Field(
-        default_factory=ActorAssignmentConfig,
-        description=(
-            "Which actor runs each gap. By default every call uses the session's shared actor; rules give "
-            "selected agents a dedicated actor."
-        ),
-    )
     suspend: ActorSuspendConfig = Field(default_factory=ActorSuspendConfig, description="When and how actors are suspended.")
     tool_call: ActorToolCallConfig = Field(
         default_factory=ActorToolCallConfig, description="How a replayed tool call runs in the actor."

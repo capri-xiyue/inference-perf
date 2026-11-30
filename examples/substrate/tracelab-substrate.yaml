@@ -32,8 +32,6 @@ sandbox:
   type: substrate
   actor:
     name_prefix: ip
-    assignment:
-      default: session
     suspend:
       between_turns: true
       after_each_tool_call: false

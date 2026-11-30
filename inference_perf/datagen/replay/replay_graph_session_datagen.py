@@ -75,7 +75,6 @@ from inference_perf.sandbox import (
     build_tool_executor,
     classify_gap,
     parse_planned_tools,
-    resolve_actor_key,
 )
 from inference_perf.utils.custom_tokenizer import CustomTokenizer
 
@@ -734,14 +733,11 @@ class SessionChatCompletionAPIData(ChatCompletionAPIData):
         """
         assert self.generator is not None
         executor = self.generator.get_tool_executor()
-        executor_config = self.generator.get_tool_executor_config()
-        assert executor is not None and executor_config is not None
+        assert executor is not None
         attributes = self.call_attributes or {}
-        actor_key = resolve_actor_key(executor_config.actor.assignment, session_id, attributes)
         recorded_kind = attributes.get(GAP_KIND_ATTRIBUTE)
         ctx = GapContext(
             session_id=session_id,
-            actor_key=actor_key,
             event_id=self.event_id,
             wait_sec=self.wait_ms / 1000.0,
             gap_kind=classify_gap(

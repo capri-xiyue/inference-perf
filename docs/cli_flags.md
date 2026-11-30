@@ -461,8 +461,6 @@ Security: Filter expressions use eval() and should only contain trusted input. |
 | `--observability.metrics.linger_seconds` | float | Seconds the runtime metrics endpoint stays up after the run ends, counted from the end of the load, so a scrape can collect the final values. Report generation and saving happen inside this window. Set it to at least the scrape interval. 0 stops the endpoint once the reports are saved. SIGINT or SIGTERM ends the wait. |
 | `--sandbox.type` | Enum (substrate, fake_substrate) | Sandbox backend. |
 | `--sandbox.actor.name_prefix` | str | Prefix for generated actor names. |
-| `--sandbox.actor.assignment.default` | Enum (session, dedicated) | Assignment when no rule matches. |
-| `--sandbox.actor.assignment.rules` | JSON | Ordered rules; the first match wins. |
 | `--sandbox.actor.suspend.between_turns` | boolean | Suspend during user idle time between turns; the next turn wakes the actor. |
 | `--sandbox.actor.suspend.after_each_tool_call` | boolean | Suspend after every tool gap, while the next LLM call runs; the next tool gap wakes the actor. |
 | `--sandbox.actor.suspend.snapshot_durability` | Enum (async, sync) | When SuspendActor returns relative to its snapshot reaching durable storage. |
