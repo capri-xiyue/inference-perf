@@ -29,6 +29,17 @@ metrics it reports.
      --ingress-allowed-spiffe-ids=spiffe://cluster.local/ns/ip-bench/sa/inference-perf
    ```
 
+   Raise the router's request timeout: each replayed tool is one request held
+   open for the tool's whole duration, and TraceLab tools run up to ~10
+   minutes, past Envoy's default `--route-timeout` of 5 minutes (HTTP 504
+   `upstream request timeout`):
+
+   ```bash
+   kubectl -n ate-system patch deployment atenet-router --type json \
+     -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--route-timeout=1h"}]'
+   kubectl -n ate-system rollout status deployment atenet-router
+   ```
+
 2. **Worker pool, atespace, template, access** (`kubectl ate` from the same checkout).
    Size the WorkerPool for the number of concurrent sessions (one actor each):
 

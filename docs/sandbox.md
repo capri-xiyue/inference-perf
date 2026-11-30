@@ -133,7 +133,7 @@ sandbox:
       after_each_tool_call: false
       snapshot_durability: async   # async | sync
     tool_call:
-      timeout_sec: 300
+      timeout_sec: 3600            # one request per tool: longer than the longest tool
     delete_on_session_end: true
   substrate:                       # Substrate specifics (type: substrate)
     atespace: ip-bench
@@ -161,10 +161,14 @@ data:
 
 With uncapped gaps a session can run for hours; raise
 `predecessor_wait_timeout_sec` (default 3600s), or events still waiting on a
-predecessor after an hour fail the session. Tools longer than 240s are replayed
-as consecutive sleeps of at most 240s, because atenet-router answers 504 to
-requests that run past ~300s; each extra call adds one router round trip to
-the tool's overhead.
+predecessor after an hour fail the session.
+
+Each tool is one `/execute` request held open for the tool's whole replayed
+duration, as a harness runs a long command. atenet-router (Envoy) ends a
+request after `--route-timeout`, 5 minutes by default, with HTTP 504
+`upstream request timeout`; TraceLab tools run up to ~10 minutes. Start the
+router with a longer `--route-timeout` (see deploy/substrate) and keep
+`sandbox.actor.tool_call.timeout_sec` (default 3600s) above the longest tool.
 
 `type: fake_substrate` runs the same lifecycle against an in-process stand-in
 whose latencies come from `sandbox.fake` (create, cold / warm resume, snapshot

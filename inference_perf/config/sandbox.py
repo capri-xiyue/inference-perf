@@ -67,7 +67,14 @@ class ActorSuspendConfig(StrictBaseModel):
 class ActorToolCallConfig(StrictBaseModel):
     """How a replayed tool call runs in the actor (always ``sleep <recorded duration>``)."""
 
-    timeout_sec: float = Field(300.0, gt=0, description="Timeout for one tool execution.")
+    timeout_sec: float = Field(
+        3600.0,
+        gt=0,
+        description=(
+            "Client timeout for one tool execution (one request held open for the tool's whole replayed duration). "
+            "Must exceed the longest tool in the trace; so must atenet-router's --route-timeout (default 5m)."
+        ),
+    )
 
 
 class ActorConfig(StrictBaseModel):

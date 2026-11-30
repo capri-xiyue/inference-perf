@@ -464,7 +464,7 @@ Security: Filter expressions use eval() and should only contain trusted input. |
 | `--sandbox.actor.suspend.between_turns` | boolean | Suspend during user idle time between turns; the next turn wakes the actor. |
 | `--sandbox.actor.suspend.after_each_tool_call` | boolean | Suspend after every tool gap, while the next LLM call runs; the next tool gap wakes the actor. |
 | `--sandbox.actor.suspend.snapshot_durability` | Enum (async, sync) | When SuspendActor returns relative to its snapshot reaching durable storage. |
-| `--sandbox.actor.tool_call.timeout_sec` | float | Timeout for one tool execution. |
+| `--sandbox.actor.tool_call.timeout_sec` | float | Client timeout for one tool execution (one request held open for the tool's whole replayed duration). Must exceed the longest tool in the trace; so must atenet-router's --route-timeout (default 5m). |
 | `--sandbox.actor.delete_on_session_end` | boolean | Delete a session's actors once it drains. |
 | `--sandbox.substrate.atespace` | str | Atespace that holds the actors. |
 | `--sandbox.substrate.actor_template` | str | ActorTemplate (in the same atespace) every actor is created from. |

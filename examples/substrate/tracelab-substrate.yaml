@@ -37,7 +37,7 @@ sandbox:
       after_each_tool_call: false
       snapshot_durability: async
     tool_call:
-      timeout_sec: 300
+      timeout_sec: 3600            # longer than the longest tool; raise atenet-router --route-timeout too
     delete_on_session_end: true
   substrate:
     atespace: ip-bench
